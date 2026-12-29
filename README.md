@@ -1,0 +1,1 @@
+RenewalRadar is a vendor and subscription renewal management platform for small businesses, with a React dashboard and a remote MCP server backed by Supabase, allowing users to manage vendor records both through the dashboard and through natural language via Claude.
