@@ -1,5 +1,8 @@
+import { lookup, resolve4, resolve6 } from 'node:dns/promises'
 import type { RequestHandler } from 'express'
 import { supabase } from './db/supabaseClient'
+
+const DNS_DIAGNOSTIC_HOST = 'afzuzswsuqewwzdywwhor.supabase.co'
 
 type DiagnosticError = {
   name: string
@@ -88,7 +91,38 @@ function logHealthFailure(error: unknown): void {
   }))
 }
 
+async function runDnsDiagnostic<T>(operation: () => Promise<T>) {
+  try {
+    return { result: await operation() }
+  } catch (error) {
+    const diagnostic = describeError(error)
+    return {
+      error: {
+        code: diagnostic.code ?? null,
+        message: diagnostic.message,
+      },
+    }
+  }
+}
+
+async function getDnsDiagnostics() {
+  const [lookupResult, resolve4Result, resolve6Result] = await Promise.all([
+    runDnsDiagnostic(() => lookup(DNS_DIAGNOSTIC_HOST)),
+    runDnsDiagnostic(() => resolve4(DNS_DIAGNOSTIC_HOST)),
+    runDnsDiagnostic(() => resolve6(DNS_DIAGNOSTIC_HOST)),
+  ])
+
+  return {
+    hostname: DNS_DIAGNOSTIC_HOST,
+    lookup: lookupResult,
+    resolve4: resolve4Result,
+    resolve6: resolve6Result,
+  }
+}
+
 export const healthHandler: RequestHandler = async (_request, response) => {
+  const dns = await getDnsDiagnostics()
+
   try {
     const { error } = await supabase
       .from('vendors')
@@ -96,7 +130,11 @@ export const healthHandler: RequestHandler = async (_request, response) => {
 
     if (error) {
       logHealthFailure(error)
-      response.status(500).json({ status: 'error', error: 'Supabase connectivity check failed.' })
+      response.status(500).json({
+        status: 'error',
+        error: 'Supabase connectivity check failed.',
+        dns,
+      })
       return
     }
 
@@ -104,9 +142,14 @@ export const healthHandler: RequestHandler = async (_request, response) => {
       status: 'ok',
       db: 'connected',
       timestamp: new Date().toISOString(),
+      dns,
     })
   } catch (error) {
     logHealthFailure(error)
-    response.status(500).json({ status: 'error', error: 'Supabase connectivity check failed.' })
+    response.status(500).json({
+      status: 'error',
+      error: 'Supabase connectivity check failed.',
+      dns,
+    })
   }
 }
