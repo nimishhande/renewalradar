@@ -1,8 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { BILLING_CYCLES, RENEWAL_STATUSES } from '../lib/constants.js'
 import { getErrorMessage } from '../lib/errors.js'
-
-const billingCycles = ['Monthly', 'Quarterly', 'Annual']
-const statuses = ['Active', 'Under Review', 'Renewed', 'Cancelled']
+import { IconClose } from './Icons.jsx'
 
 function getInitialValues(vendor) {
   return {
@@ -20,6 +19,14 @@ function VendorForm({ vendor, onClose, onSave }) {
   const [form, setForm] = useState(() => getInitialValues(vendor))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !saving) onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose, saving])
 
   const updateField = (event) => {
     const { name, value } = event.target
@@ -62,63 +69,175 @@ function VendorForm({ vendor, onClose, onSave }) {
     }
   }
 
+  const inputClass =
+    'block w-full rounded-lg border border-subtle bg-surface-white px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary transition focus:border-mint-500 focus:outline-none focus:ring-4 focus:ring-mint-500/15'
+
   return (
-    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
-      <section className="vendor-modal" role="dialog" aria-modal="true" aria-labelledby="vendor-form-title">
-        <div className="modal-heading">
-          <div>
-            <p className="eyebrow">VENDOR DETAILS</p>
-            <h2 id="vendor-form-title">{vendor ? 'Edit vendor' : 'Add vendor'}</h2>
-            <p className="panel-subtitle">Keep subscription information up to date.</p>
-          </div>
-          <button className="modal-close icon-button" type="button" aria-label="Close form" onClick={onClose} disabled={saving}>
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="m5 5 10 10M15 5 5 15" />
-            </svg>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink-primary/20 p-4 backdrop-blur-[1px] animate-fade-in"
+      onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}
+    >
+      <section
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-subtle bg-surface-white shadow-modal animate-scale-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vendor-form-title"
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-subtle px-6 py-4">
+          <h2 id="vendor-form-title" className="text-lg font-bold tracking-tight text-ink-primary">
+            {vendor ? 'Edit vendor' : 'Add vendor'}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close form"
+            onClick={onClose}
+            disabled={saving}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-base hover:text-ink-primary disabled:opacity-50"
+          >
+            <IconClose className="h-4.5 w-4.5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-grid">
-            <label className="form-field">
-              <span>Vendor name <span className="required-mark">*</span></span>
-              <input name="vendor_name" value={form.vendor_name} onChange={updateField} required autoFocus placeholder="e.g. Figma" />
-            </label>
-            <label className="form-field">
-              <span>Subscription name <span className="required-mark">*</span></span>
-              <input name="subscription_name" value={form.subscription_name} onChange={updateField} required placeholder="e.g. Organization Plan" />
-            </label>
-            <label className="form-field">
-              <span>Annual cost (₹) <span className="required-mark">*</span></span>
-              <input name="annual_cost" type="number" min="0" step="0.01" value={form.annual_cost} onChange={updateField} required placeholder="0" />
-            </label>
-            <label className="form-field">
-              <span>Billing cycle</span>
-              <select name="billing_cycle" value={form.billing_cycle} onChange={updateField}>
-                {billingCycles.map((cycle) => <option key={cycle}>{cycle}</option>)}
+        <form onSubmit={handleSubmit} className="px-6 py-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="vf-vendor-name" className="mb-1.5 block text-[13px] font-medium text-ink-primary">
+                Vendor name <span className="text-red-400">*</span>
+              </label>
+              <input
+                id="vf-vendor-name"
+                name="vendor_name"
+                value={form.vendor_name}
+                onChange={updateField}
+                required
+                autoFocus
+                placeholder="e.g. Figma"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vf-subscription-name" className="mb-1.5 block text-[13px] font-medium text-ink-primary">
+                Plan name <span className="text-red-400">*</span>
+              </label>
+              <input
+                id="vf-subscription-name"
+                name="subscription_name"
+                value={form.subscription_name}
+                onChange={updateField}
+                required
+                placeholder="e.g. Organization"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vf-annual-cost" className="mb-1.5 block text-[13px] font-medium text-ink-primary">
+                Annual cost (₹) <span className="text-red-400">*</span>
+              </label>
+              <input
+                id="vf-annual-cost"
+                name="annual_cost"
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.annual_cost}
+                onChange={updateField}
+                required
+                placeholder="0"
+                className={`${inputClass} tabular-nums`}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vf-billing-cycle" className="mb-1.5 block text-[13px] font-medium text-ink-primary">
+                Billing cycle
+              </label>
+              <select
+                id="vf-billing-cycle"
+                name="billing_cycle"
+                value={form.billing_cycle}
+                onChange={updateField}
+                className={inputClass}
+              >
+                {BILLING_CYCLES.map((cycle) => (
+                  <option key={cycle} value={cycle}>
+                    {cycle}
+                  </option>
+                ))}
               </select>
-            </label>
-            <label className="form-field">
-              <span>Renewal date <span className="required-mark">*</span></span>
-              <input name="renewal_date" type="date" value={form.renewal_date} onChange={updateField} required />
-            </label>
-            <label className="form-field">
-              <span>Status</span>
-              <select name="renewal_status" value={form.renewal_status} onChange={updateField}>
-                {statuses.map((status) => <option key={status}>{status}</option>)}
+            </div>
+
+            <div>
+              <label htmlFor="vf-renewal-date" className="mb-1.5 block text-[13px] font-medium text-ink-primary">
+                Renewal date <span className="text-red-400">*</span>
+              </label>
+              <input
+                id="vf-renewal-date"
+                name="renewal_date"
+                type="date"
+                value={form.renewal_date}
+                onChange={updateField}
+                required
+                className={`${inputClass} tabular-nums`}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vf-renewal-status" className="mb-1.5 block text-[13px] font-medium text-ink-primary">
+                Status
+              </label>
+              <select
+                id="vf-renewal-status"
+                name="renewal_status"
+                value={form.renewal_status}
+                onChange={updateField}
+                className={inputClass}
+              >
+                {RENEWAL_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
-            </label>
-            <label className="form-field form-field-wide">
-              <span>Notes <span className="optional-label">Optional</span></span>
-              <textarea name="notes" value={form.notes} onChange={updateField} rows="3" placeholder="Add context for this subscription…" />
-            </label>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="vf-notes" className="mb-1.5 block text-[13px] font-medium text-ink-primary">
+                Notes <span className="ml-1 font-normal text-ink-secondary">Optional</span>
+              </label>
+              <textarea
+                id="vf-notes"
+                name="notes"
+                value={form.notes}
+                onChange={updateField}
+                rows="3"
+                placeholder="Optional context for this renewal…"
+                className={`${inputClass} resize-y`}
+              />
+            </div>
           </div>
 
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && (
+            <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800" role="alert">
+              {error}
+            </p>
+          )}
 
-          <div className="form-actions">
-            <button className="button button-secondary" type="button" onClick={onClose} disabled={saving}>Cancel</button>
-            <button className="button button-primary" type="submit" disabled={saving}>
+          <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-subtle pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-lg border border-subtle bg-surface-white px-4 py-2 text-xs font-semibold text-ink-primary transition hover:bg-base hover:text-ink-primary disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent-mint px-5 py-2 text-xs font-semibold text-ink-primary shadow-sm transition hover:bg-mint-600 disabled:opacity-65"
+            >
               {saving ? 'Saving…' : vendor ? 'Save changes' : 'Add vendor'}
             </button>
           </div>

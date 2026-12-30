@@ -6,9 +6,15 @@ function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <main className="auth-loading" role="status">
-        <span className="spinner" aria-hidden="true" />
-        Checking your secure session…
+      <main
+        className="flex min-h-screen flex-col items-center justify-center gap-3 bg-base text-ink-secondary"
+        role="status"
+      >
+        <div
+          className="h-7 w-7 animate-spin rounded-full border-2 border-subtle border-t-accent-mint"
+          aria-hidden="true"
+        />
+        <p className="text-sm font-medium">Checking your session…</p>
       </main>
     )
   }
